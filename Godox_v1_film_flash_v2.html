@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#171717">
+<title>Godox V1 – Film Flash Calculator V2</title>
+<style>
+:root{color-scheme:dark;--bg:#101114;--panel:#1b1d22;--muted:#a7abb4;--line:#343740;--accent:#8bd5a5}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:#f4f5f7;font:16px system-ui,-apple-system,Segoe UI,sans-serif}
+main{max-width:560px;margin:auto;padding:18px 15px 34px}
+h1{font-size:22px;margin:0 0 5px}
+.sub,.info,footer{color:var(--muted);font-size:13px;line-height:1.5}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:17px;padding:16px;margin:12px 0}
+label{display:block;font-size:13px;color:#c5c8ce;margin:13px 0 7px}
+select,input{width:100%;min-height:47px;border-radius:12px;border:1px solid #4a4e58;background:#111318;color:#fff;padding:10px 12px;font:inherit}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.result{text-align:center;background:#111a14;border:1px solid #345640;border-radius:15px;padding:17px;margin-top:15px}
+.kicker{font-size:13px;color:#b7c6bb}
+.big{font-size:37px;font-weight:750;color:var(--accent);line-height:1.2;margin:5px}
+.small{font-size:12px;color:var(--muted);line-height:1.5}
+.note{background:#282318;border:1px solid #5c4b2b;color:#f4dca9;padding:11px;border-radius:12px;font-size:13px;line-height:1.45;margin-top:12px}
+.status{font-size:13px;line-height:1.5;margin-top:10px;padding:10px;border-radius:11px;background:#20242a;color:#d7dbe2}
+.status.good{background:#17271d;border:1px solid #345640;color:#c9f5d5}
+.status.warn{background:#30251a;border:1px solid #6a512e;color:#ffe0aa}
+</style>
+</head>
+<body>
+<main>
+<h1>Godox V1 – Film Flash Calculator V2</h1>
+<div class="sub">Nhập khẩu độ trước • Tính công suất flash cần dùng • Dùng offline</div>
+
+<section class="card">
+  <label>Khẩu độ mong muốn (f/)</label>
+  <input id="aperture" type="number" min="0.7" max="64" step="0.1" value="2.8" inputmode="decimal">
+
+  <label>Film ISO</label>
+  <select id="iso">
+    <option value="100">ISO 100</option>
+    <option value="200">ISO 200</option>
+    <option value="400" selected>ISO 400</option>
+    <option value="800">ISO 800</option>
+    <option value="1600">ISO 1600</option>
+  </select>
+
+  <label>Khoảng cách flash đến chủ thể</label>
+  <select id="distance">
+    <option value="1">1m</option><option value="2" selected>2m</option>
+    <option value="3">3m</option><option value="4">4m</option><option value="5">5m</option>
+  </select>
+
+  <label>Zoom đầu flash</label>
+  <select id="zoom">
+    <option>28</option><option>35</option><option selected>50</option>
+    <option>70</option><option>85</option><option>105</option>
+  </select>
+
+  <label>GN gốc tại ISO 100, công suất 1/1 (m)</label>
+  <input id="baseGN" type="number" min="1" max="100" step="0.1" value="28" inputmode="decimal">
+  <div class="info" id="gnHint">GN 28 là mốc tham chiếu tại zoom 50mm. Zoom khác cần nhập GN đã xác minh.</div>
+
+  <div class="row">
+    <div>
+      <label>Máy ảnh</label>
+      <select id="camera">
+        <option value="eos">Canon EOS 5</option>
+        <option value="minolta">Minolta SRT 101 / X-370S</option>
+      </select>
+    </div>
+    <div>
+      <label>Tốc độ màn trập</label>
+      <select id="shutter">
+        <option value="60">1/60</option><option value="125">1/125</option>
+        <option value="160">1/160</option><option value="200" selected>1/200</option>
+      </select>
+    </div>
+  </div>
+
+  <label>Tản sáng</label>
+  <select id="diffuser">
+    <option value="no">Không gắn tản</option>
+    <option value="yes">Có dome / tản sáng</option>
+  </select>
+
+  <div class="result">
+    <div class="kicker">Công suất flash đề xuất</div>
+    <div class="big" id="powerResult">1/16</div>
+    <div class="small" id="powerDetails"></div>
+    <hr style="border:0;border-top:1px solid #345640;margin:14px 0">
+    <div class="kicker">GN cần có</div>
+    <div class="big" id="requiredGN">5.60</div>
+    <div class="small" id="actualDetails"></div>
+  </div>
+  <div class="status good" id="status"></div>
+  <div class="note" id="warning" hidden></div>
+</section>
+
+<section class="card">
+  <strong>Ghi nhớ về tốc độ màn trập</strong>
+  <p class="info">Tốc độ màn trập không nằm trong phép tính GN. Trong giới hạn đồng bộ, tốc độ chủ yếu điều chỉnh ánh sáng môi trường; khẩu độ và công suất/khoảng cách flash quyết định phần lớn độ sáng do flash tạo ra.</p>
+  <p class="info" id="syncNote"></p>
+</section>
+
+<footer>
+Công thức: GN cần có = khẩu độ × khoảng cách. Công suất cần thiết = (GN cần có ÷ [GN gốc × √(ISO/100)])².<br>
+Máy tính chọn mức công suất gần nhất trong các mức 1/1 đến 1/256 của Godox V1. Kết quả giả định đánh flash trực tiếp, không có hao hụt phụ kiện. GN 28 chỉ là mốc tham chiếu tại zoom 50mm, ISO 100, công suất 1/1. Zoom khác cần nhập GN chính xác. Dome/tản sáng làm giảm sáng nhưng chưa được bù định lượng trong phép tính.
+</footer>
+</main>
+
+<script>
+const $=id=>document.getElementById(id);
+const powers=[
+  {v:1,label:"1/1 – Full"},
+  {v:1/2,label:"1/2"},
+  {v:1/4,label:"1/4"},
+  {v:1/8,label:"1/8"},
+  {v:1/16,label:"1/16"},
+  {v:1/32,label:"1/32"},
+  {v:1/64,label:"1/64"},
+  {v:1/128,label:"1/128"},
+  {v:1/256,label:"1/256"}
+];
+function calc(){
+  const aperture=Number($("aperture").value);
+  const iso=Number($("iso").value);
+  const distance=Number($("distance").value);
+  const zoom=Number($("zoom").value);
+  const baseGN=Number($("baseGN").value);
+  const shutter=Number($("shutter").value);
+  const camera=$("camera").value;
+  const diffuser=$("diffuser").value;
+
+  $("gnHint").textContent=zoom===50
+    ?"GN 28 là mốc tham chiếu tại zoom 50mm."
+    :"Zoom "+zoom+"mm: nhập GN gốc chính xác tại ISO 100 và công suất 1/1; không dùng mặc định 28.";
+
+  if(!Number.isFinite(aperture)||aperture<=0||!Number.isFinite(baseGN)||baseGN<=0){
+    $("powerResult").textContent="—";
+    $("requiredGN").textContent="—";
+    $("powerDetails").textContent="Kiểm tra lại khẩu độ và GN gốc.";
+    $("actualDetails").textContent="";
+    $("status").textContent="Vui lòng nhập khẩu độ và GN hợp lệ.";
+    $("status").className="status warn";
+    return;
+  }
+
+  const requiredGN=aperture*distance;
+  const fullGN=baseGN*Math.sqrt(iso/100);
+  const requiredPower=Math.pow(requiredGN/fullGN,2);
+  let selected=powers.reduce((best,p)=>Math.abs(Math.log2(p.v/requiredPower))<Math.abs(Math.log2(best.v/requiredPower))?p:best,powers[0]);
+  const effectiveGN=fullGN*Math.sqrt(selected.v);
+  const actualAperture=effectiveGN/distance;
+  const deltaStops=Math.log2(requiredPower/selected.v);
+  const rangeLow=1/256,rangeHigh=1;
+
+  $("powerResult").textContent=selected.label;
+  $("requiredGN").textContent=requiredGN.toFixed(2);
+  $("powerDetails").textContent="Công suất tính toán liên tục: "+(requiredPower*100).toFixed(2)+"% công suất tối đa";
+  $("actualDetails").textContent="Ở mức "+selected.label+", GN hiệu dụng ≈ "+effectiveGN.toFixed(2)+" • khẩu độ flash tương đương f/"+actualAperture.toFixed(1);
+
+  let status="";
+  let statusClass="status good";
+  if(requiredPower>rangeHigh){
+    status="Không đủ công suất theo thông số đã nhập. Ngay cả 1/1 cũng chưa đạt khẩu độ f/"+aperture.toFixed(1)+" ở khoảng cách "+distance+"m. Hãy giảm khoảng cách, mở khẩu hoặc tăng ISO.";
+    statusClass="status warn";
+  }else if(requiredPower<rangeLow){
+    status="Công suất cần thiết thấp hơn mức 1/256. Mức thấp nhất của flash có thể vẫn sáng hơn mục tiêu; hãy giảm ISO, khép khẩu hoặc tăng khoảng cách.";
+    statusClass="status warn";
+  }else{
+    status="Mức gần nhất: "+selected.label+". Sai lệch so với công suất tính toán khoảng "+Math.abs(deltaStops).toFixed(2)+" stop. Hãy chụp thử và tinh chỉnh theo kết quả thực tế.";
+  }
+  $("status").textContent=status;
+  $("status").className=statusClass;
+
+  const syncLimit=camera==="minolta"?60:200;
+  let warnings=[];
+  if(shutter>syncLimit) warnings.push(camera==="minolta"
+    ?"Minolta SRT 101 / X-370S: tốc độ đồng bộ tối đa 1/60s."
+    :"Canon EOS 5: tốc độ đồng bộ tối đa 1/200s với flash thông thường.");
+  if(diffuser==="yes") warnings.push("Dome/tản sáng làm hao hụt ánh sáng; công suất đề xuất chưa được bù hao hụt.");
+  $("warning").hidden=warnings.length===0;
+  $("warning").textContent=warnings.join(" ");
+  $("syncNote").textContent=camera==="minolta"
+    ?"Minolta: tốc độ đồng bộ tối đa 1/60s."
+    :"Canon EOS 5: tốc độ đồng bộ tối đa 1/200s với flash thông thường.";
+}
+["aperture","iso","distance","zoom","baseGN","camera","shutter","diffuser"].forEach(id=>{
+  $(id).addEventListener("input",calc);
+  $(id).addEventListener("change",calc);
+});
+calc();
+</script>
+</body>
+</html>
